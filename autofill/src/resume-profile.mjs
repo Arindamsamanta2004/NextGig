@@ -115,7 +115,7 @@ export function extractProfile(text, html) {
     .map((line) => line.trim())
     .filter(Boolean);
   const firstSection = text.search(
-    /\b(?:EDUCATION|WORK\s+EXPERIENCE|EXPERIENCE|TECHNICAL\s+SKILLS|SKILLS|PROJECTS)\b/i,
+    /^[ \t]*(?:EDUCATION|WORK[ \t]+EXPERIENCE|EXPERIENCE|TECHNICAL[ \t]+SKILLS|SKILLS|PROJECTS)[ \t]*:?[ \t]*$/im,
   );
   const headerText =
     firstSection >= 0 ? text.slice(0, firstSection) : text;
@@ -131,8 +131,8 @@ export function extractProfile(text, html) {
       : "";
   const educationBlock = extractSection(
     text,
-    /\bEDUCATION\b/i,
-    /\b(?:WORK\s+EXPERIENCE|EXPERIENCE|TECHNICAL\s+SKILLS|SKILLS|PROJECTS)\b/i,
+    /^[ \t]*EDUCATION[ \t]*:?[ \t]*$/im,
+    /^[ \t]*(?:WORK[ \t]+EXPERIENCE|EXPERIENCE|TECHNICAL[ \t]+SKILLS|SKILLS|PROJECTS)[ \t]*:?[ \t]*$/im,
   );
   const educationLines = educationBlock
     .split(/\r?\n/)
@@ -154,8 +154,8 @@ export function extractProfile(text, html) {
     text.match(/\bCGPA\s*:\s*([\d.]+\s*\/\s*[\d.]+)/i)?.[1]?.trim() ?? "";
   const skillsBlock = extractSection(
     text,
-    /\b(?:TECHNICAL\s+SKILLS|SKILLS|TECHNOLOGIES)\b/i,
-    /\b(?:WORK\s+EXPERIENCE|EXPERIENCE|PROJECTS|EDUCATION)\b/i,
+    /^[ \t]*(?:TECHNICAL[ \t]+SKILLS|SKILLS|TECHNOLOGIES)[ \t]*:?[ \t]*$/im,
+    /^[ \t]*(?:WORK[ \t]+EXPERIENCE|EXPERIENCE|PROJECTS|EDUCATION)[ \t]*:?[ \t]*$/im,
   );
   const skillsText = skillsBlock
     .split(/\r?\n/)
@@ -165,8 +165,8 @@ export function extractProfile(text, html) {
 
   const experienceBlock = extractSection(
     text,
-    /\b(?:WORK\s+)?EXPERIENCE\b/i,
-    /\b(?:EDUCATION|TECHNICAL\s+SKILLS|SKILLS|PROJECTS)\b/i,
+    /^[ \t]*(?:WORK[ \t]+)?EXPERIENCE[ \t]*:?[ \t]*$/im,
+    /^[ \t]*(?:EDUCATION|TECHNICAL[ \t]+SKILLS|SKILLS|PROJECTS)[ \t]*:?[ \t]*$/im,
   );
   const roleLine = experienceBlock
     .split(/\r?\n/)

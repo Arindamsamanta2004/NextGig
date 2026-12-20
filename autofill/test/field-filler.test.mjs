@@ -73,6 +73,109 @@ test("fills exact resume matches and leaves unknown/security fields untouched", 
   await page.close();
 });
 
+test("does not let an unrelated input id override its visible label", async () => {
+  const page = await browser.newPage();
+  await page.setContent(`
+    <label for="email">Work authorization</label>
+    <input id="email" name="email">
+  `);
+
+  const result = await fillVisibleFields(page, profile);
+  assert.equal(await page.locator("#email").inputValue(), "");
+  assert.equal(result.filled.length, 0);
+  assert.equal(result.skipped.length, 1);
+  await page.close();
+});
+
+test("uses the ARIA label instead of a conflicting native label", async () => {
+  const page = await browser.newPage();
+  await page.setContent(`
+    <label for="work-auth">Email address</label>
+    <input id="work-auth" aria-label="Work authorization">
+  `);
+
+  const result = await fillVisibleFields(page, profile);
+  assert.equal(await page.locator("#work-auth").inputValue(), "");
+  assert.equal(result.filled.length, 0);
+  assert.equal(result.skipped.length, 1);
+  await page.close();
+});
+
+test("recognizes camel-cased field names when no accessible label exists", async () => {
+  const page = await browser.newPage();
+  await page.setContent('<input name="emailAddress">');
+
+  const result = await fillVisibleFields(page, profile);
+  assert.equal(
+    await page.locator('[name="emailAddress"]').inputValue(),
+    profile.email,
+  );
+  assert.equal(result.filled.length, 1);
+  await page.close();
+});
+
+test("preserves values already entered in the form", async () => {
+  const page = await browser.newPage();
+  await page.setContent(`
+    <label for="email">Email address</label>
+    <input id="email" type="email" value="existing@example.net">
+    <label for="phone">Phone number</label>
+    <input id="phone" type="tel">
+  `);
+
+  const result = await fillVisibleFields(page, profile);
+  assert.equal(
+    await page.locator("#email").inputValue(),
+    "existing@example.net",
+  );
+  assert.equal(await page.locator("#phone").inputValue(), profile.phone);
+  assert.equal(result.filled.length, 1);
+  assert.equal(result.skipped.length, 1);
+  await page.close();
+});
+
+test("skips read-only fields and continues with writable matches", async () => {
+  const page = await browser.newPage();
+  await page.setContent(`
+    <label for="email">Email address</label>
+    <input id="email" type="email" readonly value="already@example.com">
+    <label for="phone">Phone number</label>
+    <input id="phone" type="tel">
+  `);
+
+  const result = await fillVisibleFields(page, profile);
+  assert.equal(
+    await page.locator("#email").inputValue(),
+    "already@example.com",
+  );
+  assert.equal(await page.locator("#phone").inputValue(), profile.phone);
+  assert.equal(result.filled.length, 1);
+  assert.equal(result.skipped.length, 1);
+  await page.close();
+});
+
+test("leaves multiple-select choices unchanged", async () => {
+  const page = await browser.newPage();
+  await page.setContent(`
+    <label for="degree">Degree</label>
+    <select id="degree" multiple>
+      <option value="be" selected>B.E. in Example Engineering</option>
+      <option value="other" selected>Other</option>
+    </select>
+  `);
+
+  const result = await fillVisibleFields(page, profile);
+  assert.deepEqual(
+    await page.locator("#degree option:checked").evaluateAll((options) =>
+      options.map((option) => option.value),
+    ),
+    ["be", "other"],
+  );
+  assert.equal(result.filled.length, 0);
+  assert.equal(result.skipped.length, 1);
+  await page.close();
+});
+
 test("detects a human-verification page and leaves it for the user", async () => {
   const page = await browser.newPage();
   await page.setContent(`
@@ -84,4 +187,37 @@ test("detects a human-verification page and leaves it for the user", async () =>
   assert.equal(await hasSecurityChallenge(page), true);
   assert.equal(await page.locator("#email").inputValue(), "");
   await page.close();
+});
+
+test("detects common robot-check wording", async () => {
+  const page = await browser.newPage();
+  await page.setContent("<p>I'm not a robot</p>");
+
+  assert.equal(await hasSecurityChallenge(page), true);
+  await page.close();
+});
+
+test("detects embedded challenge widgets", async () => {
+  const page = await browser.newPage();
+  await page.setContent(
+    '<iframe title="Cloudflare challenge" src="about:blank"></iframe>',
+  );
+
+  assert.equal(await hasSecurityChallenge(page), true);
+  await page.close();
+});
+
+test("fails closed if the page cannot be inspected for a challenge", async () => {
+  const timeout = new Error("Could not inspect page text.");
+  timeout.name = "TimeoutError";
+  const page = {
+    locator(selector) {
+      if (selector === "body") {
+        return { innerText: async () => { throw timeout; } };
+      }
+      return { count: async () => 0 };
+    },
+  };
+
+  await assert.rejects(hasSecurityChallenge(page), timeout);
 });

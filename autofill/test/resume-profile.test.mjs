@@ -7,7 +7,7 @@ test("extracts supported fields from a generic resume layout", () => {
 Jordan Example
 jordan@example.com | +1 (555) 010-1234
 
-EDUCATION
+EDUCATION:
 B.Sc. Computer Science
 Example University
 CGPA: 3.8 / 4.0
@@ -15,7 +15,7 @@ CGPA: 3.8 / 4.0
 EXPERIENCE
 Example Analytics | Data Analyst Intern | 2024 – Present
 
-TECHNICAL SKILLS
+TECHNICAL SKILLS:
 Python
 SQL
 
@@ -40,4 +40,29 @@ Sample project
     jobTitle: "Data Analyst Intern",
     skillsText: "Python; SQL",
   });
+});
+
+test("ignores section names mentioned in prose when extracting profile fields", () => {
+  const text = `
+Jordan Example
+Summary: Strong technical skills in Python and analytics.
+jordan@example.com | +1 (555) 010-1234
+
+EDUCATION:
+B.Sc. Computer Science
+Example University
+
+EXPERIENCE
+Example Analytics | Data Analyst Intern | 2024 – Present
+
+TECHNICAL SKILLS:
+Python
+SQL
+`;
+
+  const profile = extractProfile(text, "");
+  assert.equal(profile.email, "jordan@example.com");
+  assert.equal(profile.phone, "+1 (555) 010-1234");
+  assert.equal(profile.skillsText, "Python; SQL");
+  assert.equal(profile.employer, "Example Analytics");
 });

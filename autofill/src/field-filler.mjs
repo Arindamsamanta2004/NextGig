@@ -2,7 +2,12 @@ const FIELD_SELECTOR =
   'input:not([type="hidden"]), textarea, select';
 
 function normalize(value) {
-  return value.trim().toLowerCase().replace(/\s+/g, " ");
+  return value
+    .trim()
+    .replace(/([a-z\d])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .replace(/[_\s]+/g, " ")
+    .trim();
 }
 
 export function suggestValue(label, profile) {
@@ -44,37 +49,41 @@ function describeFields(elements) {
         return null;
       }
 
-      const labels = [];
-      if (element.labels) {
-        labels.push(...[...element.labels].map((label) => label.innerText));
-      }
-      if (element.getAttribute("aria-label")) {
-        labels.push(element.getAttribute("aria-label"));
-      }
+      const labelledByLabels = [];
       const labelledBy = element.getAttribute("aria-labelledby");
       if (labelledBy) {
         for (const id of labelledBy.split(/\s+/)) {
           const labelledElement = document.getElementById(id);
           if (labelledElement) {
-            labels.push(labelledElement.innerText);
+            labelledByLabels.push(labelledElement.innerText);
           }
         }
       }
-      if (element.placeholder) {
-        labels.push(element.placeholder);
-      }
-      if (element.name) {
-        labels.push(element.name);
-      }
-      if (element.id) {
-        labels.push(element.id);
+      const ariaLabel = element.getAttribute("aria-label");
+      let labels = [];
+      if (labelledByLabels.some((label) => label.trim())) {
+        labels = labelledByLabels;
+      } else if (ariaLabel?.trim()) {
+        labels = [ariaLabel];
+      } else if (element.labels) {
+        labels = [...element.labels].map((label) => label.innerText);
       }
 
       const workdayField = element.closest(
         '[data-automation-id$="-field"]',
       );
-      if (workdayField) {
+      const hasLabel = () => labels.some((label) => label.trim());
+      if (!hasLabel() && workdayField) {
         labels.push(workdayField.innerText);
+      }
+      if (!hasLabel() && element.placeholder) {
+        labels.push(element.placeholder);
+      }
+      if (!hasLabel() && element.name) {
+        labels.push(element.name);
+      }
+      if (!hasLabel() && element.id) {
+        labels.push(element.id);
       }
 
       return {
@@ -83,6 +92,8 @@ function describeFields(elements) {
         name: element.name,
         tagName: element.tagName.toLowerCase(),
         type: (element.getAttribute("type") ?? "").toLowerCase(),
+        multiple: element.multiple,
+        readOnly: element.readOnly,
         label: [...new Set(labels.map((label) => label.trim()).filter(Boolean))]
           .join(" ")
           .replace(/\s+/g, " ")
@@ -125,7 +136,27 @@ export async function fillVisibleFields(page, profile) {
   const result = { filled: [], skipped: [] };
 
   for (const descriptor of descriptors) {
-    if (["submit", "button", "reset", "checkbox", "radio", "file"].includes(descriptor.type)) {
+    if (descriptor.readOnly) {
+      result.skipped.push({
+        label: descriptor.label || `field ${descriptor.index + 1}`,
+        reason: "Read-only field requires manual review.",
+      });
+      continue;
+    }
+
+    if (descriptor.multiple) {
+      result.skipped.push({
+        label: descriptor.label || `field ${descriptor.index + 1}`,
+        reason: "Multiple selections require manual review.",
+      });
+      continue;
+    }
+
+    if (
+      ["submit", "button", "reset", "checkbox", "radio", "file"].includes(
+        descriptor.type,
+      )
+    ) {
       result.skipped.push({
         label: descriptor.label || `field ${descriptor.index + 1}`,
         reason: "Interactive choice or file field requires manual review.",
@@ -143,7 +174,27 @@ export async function fillVisibleFields(page, profile) {
     }
 
     const locator = locatorFor(page, descriptor, fields);
-    if (descriptor.tagName === "select") {
+    const isSelect = descriptor.tagName === "select";
+    const isTextField =
+      descriptor.tagName === "textarea" ||
+      ["", "text", "email", "tel", "url", "search"].includes(descriptor.type);
+    if (!isSelect && !isTextField) {
+      result.skipped.push({
+        label: descriptor.label,
+        reason: `Input type "${descriptor.type}" is not auto-filled.`,
+      });
+      continue;
+    }
+
+    if ((await locator.inputValue()).trim()) {
+      result.skipped.push({
+        label: descriptor.label,
+        reason: "Field already has a value; left unchanged.",
+      });
+      continue;
+    }
+
+    if (isSelect) {
       const option = await exactSelectOption(locator, suggestion.value);
       if (!option) {
         result.skipped.push({
@@ -153,17 +204,8 @@ export async function fillVisibleFields(page, profile) {
         continue;
       }
       await locator.selectOption(option.value);
-    } else if (
-      descriptor.tagName === "textarea" ||
-      ["", "text", "email", "tel", "url", "search"].includes(descriptor.type)
-    ) {
-      await locator.fill(suggestion.value);
     } else {
-      result.skipped.push({
-        label: descriptor.label,
-        reason: `Input type "${descriptor.type}" is not auto-filled.`,
-      });
-      continue;
+      await locator.fill(suggestion.value);
     }
 
     result.filled.push({
@@ -177,19 +219,24 @@ export async function fillVisibleFields(page, profile) {
 
 export async function hasSecurityChallenge(page) {
   const challengeFrame = page.locator(
-    'iframe[src*="captcha"], iframe[title*="captcha" i], input[name*="captcha" i]',
+    [
+      'iframe[src*="captcha" i]',
+      'iframe[title*="captcha" i]',
+      'input[name*="captcha" i]',
+      'iframe[src*="challenges.cloudflare.com" i]',
+      'iframe[title*="challenge" i]',
+      'input[name*="turnstile" i]',
+      ".cf-turnstile",
+      ".g-recaptcha",
+      ".h-captcha",
+    ].join(", "),
   );
   if ((await challengeFrame.count()) > 0) {
     return true;
   }
 
-  const bodyText = await page.locator("body").innerText().catch((error) => {
-    if (error.name === "TimeoutError") {
-      return "";
-    }
-    throw error;
-  });
-  return /\b(?:captcha|verify you are human|unusual activity|access denied)\b/i.test(
+  const bodyText = await page.locator("body").innerText();
+  return /\b(?:captcha|hcaptcha|turnstile|verify you(?:'re| are) human|i['’]m not a robot|robot check|unusual activity|access denied|security challenge)\b/i.test(
     bodyText,
   );
 }

@@ -91,8 +91,9 @@ npm run fill -- --url "https://example.com/application" --resume "C:\Users\you\D
 
 The helper opens a fresh visible browser. You sign in and navigate to the form
 yourself. It stops on detected verification or access blocks, fills only
-confident matches, and leaves unknown fields, unsupported choices, and file
-uploads untouched. Review all values and submit manually.
+confident matches, and preserves existing values. Unknown fields, unsupported
+choices, read-only fields, and file uploads are left untouched. Review all
+values and submit manually.
 
 See [`autofill/README.md`](autofill/README.md) for setup details and safety
 limits.

@@ -47,11 +47,12 @@ The explicit `--resume` argument takes precedence.
 1. Extracts supported profile fields from the PDF on the local machine.
 2. Opens one user-provided HTTPS page in a fresh visible browser context.
 3. Waits while the user signs in and navigates to the form manually.
-4. Stops if it detects a CAPTCHA, human-verification prompt, unusual-activity
-   warning, or access block.
+4. Stops if it detects a CAPTCHA or challenge widget, robot or
+   human-verification prompt, unusual-activity warning, or access block.
 5. Fills only confidently matched text fields and exact dropdown options.
-   Unsupported fields, unknown answers, non-exact choices, checkboxes, radio
-   buttons, and file uploads are left unchanged.
+   Existing values, read-only fields, multi-selects, unsupported fields,
+   unknown answers, non-exact choices, checkboxes, radio buttons, and file
+   uploads are left unchanged.
 6. Displays what was filled and skipped, then waits for the user to close the
    browser.
 
