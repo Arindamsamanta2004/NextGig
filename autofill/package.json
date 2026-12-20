@@ -1,0 +1,13 @@
+{
+  "name": "job-application-form-helper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fill": "node src/fill-form.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}

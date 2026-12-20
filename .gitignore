@@ -1,0 +1,22 @@
+# User-specific documents and application data
+/resumes/
+/job_applications.xlsx
+*.pdf
+*.xlsx
+
+# Installed dependencies and browser/test output
+**/node_modules/
+playwright-report/
+test-results/
+coverage/
+*.log
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# OS metadata and temporary previews
+.DS_Store
+Thumbs.db
+system-design-preview.png
