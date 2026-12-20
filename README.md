@@ -11,7 +11,8 @@ platform controls.
 ## System design
 
 The diagrams below show the full workflow and the optional browser helper.
-The detailed, zoomable HTML version is [system-design-flow.html](system-design-flow.html).
+The images below are the published diagram previews; the editable HTML source
+is kept locally and is not included in this repository.
 
 ![Three-stage job discovery, resume tailoring, and tracker workflow](docs/images/job-assistant-overview.png)
 
@@ -113,7 +114,6 @@ site before submission.
 ├── autofill/                  # Local Playwright helper and tests
 ├── docs/images/               # PNG previews used in this README
 ├── skill/                     # Agent workflow instructions
-├── system-design-flow.html    # Zoomable, self-contained diagram source
 ├── README.md
 ├── LICENSE
 └── THIRD_PARTY_NOTICES.md
